@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+dest="${1:-$PWD/dist}"
+cache="${2:-$PWD/build}"
+mkdir -p "$dest" "$cache"
+cache="$(cd "$cache" && pwd)"
+app="$dest/分音.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Info.plist "$app/Contents/"
+cp FenYin.icns "$app/Contents/Resources/"
+cp Mark.png "$app/Contents/Resources/"
+target="$(uname -m)-apple-macos14.4"
+xcrun clang -O3 -target "$target" -c Sources/Render.c -o "$cache/Render.o"
+xcrun swiftc -target "$target" -swift-version 5 -Osize -whole-module-optimization -module-cache-path "$cache/Modules" \
+    -import-objc-header Sources/Render.h Sources/*.swift "$cache/Render.o" -o "$cache/FenYin"
+xcrun strip -x "$cache/FenYin"
+cp "$cache/FenYin" "$app/Contents/MacOS/FenYin.next"
+mv -f "$app/Contents/MacOS/FenYin.next" "$app/Contents/MacOS/FenYin"
+codesign --force --sign - --timestamp=none "$app"
+codesign --verify --deep --strict "$app"
+echo "$app"
